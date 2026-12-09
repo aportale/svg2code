@@ -24,4 +24,5 @@ qt_add_executable(svg2code
 )
 target_link_libraries(svg2code PRIVATE codepaintdevice Qt6::Svg)
 
+enable_testing()
 add_subdirectory(test)
