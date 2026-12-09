@@ -66,7 +66,8 @@ static qsizetype countDifferentPixels(const QImage &a, const QImage &b, int tole
 
 void tst_QPainterBackend::initTestCase()
 {
-    QVERIFY(m_svg.load(QFINDTESTDATA("somesvg.svg")));
+    // The SVG file that animals.h was generated from
+    QVERIFY(m_svg.load(QStringLiteral(TEST_SVG)));
     // Like the generated draw(), scale elements to the target without keeping the aspect ratio
     m_svg.setAspectRatioMode(Qt::IgnoreAspectRatio);
 }

@@ -1,0 +1,18 @@
+# Compiles the code that svg2code generates into a test, which compares its drawing with
+# QtSvg's
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/animals.h
+    COMMAND ${svg2code_command} --backend qpainter --name animals
+        --output ${CMAKE_CURRENT_BINARY_DIR}/animals.h ${test_svg} ${test_elements}
+    DEPENDS svg2code ${test_svg}
+    VERBATIM
+)
+qt_add_executable(tst_qpainterbackend
+    tst_qpainterbackend.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/animals.h
+)
+target_include_directories(tst_qpainterbackend PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_compile_definitions(tst_qpainterbackend PRIVATE TEST_SVG="${test_svg}")
+target_link_libraries(tst_qpainterbackend PRIVATE Qt6::Gui Qt6::Svg Qt6::Test)
+add_test(NAME qpainter COMMAND tst_qpainterbackend)
+set_tests_properties(qpainter PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
