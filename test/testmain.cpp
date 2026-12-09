@@ -1,4 +1,4 @@
-#include "codepaintdevice.h"
+#include "codepaintdevicehtml5canvas.h"
 
 #include <QDebug>
 #include <QGuiApplication>
