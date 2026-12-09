@@ -48,6 +48,7 @@ protected:
 
 private:
     void updateState(const QPaintEngineState &state);
+    void drawPolyline(const QPainterPath &path);
 
     MyPaintEngine *m_paintEngine = nullptr;
 };

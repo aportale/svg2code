@@ -4,6 +4,8 @@
 #include <QPainterPath>
 #include <QStringList>
 
+#include <utility>
+
 using namespace Qt::StringLiterals;
 
 class MyPaintEngine : public QObject, public QPaintEngine
@@ -20,13 +22,32 @@ public:
     bool end() override { return true; }
     void updateState(const QPaintEngineState &state) override { emit stateUpdated(state); }
     void drawPath(const QPainterPath &path) override { emit pathDrawn(path); }
+    void drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode) override;
     void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override {}
     Type type() const override { return QPaintEngine::User; }
 
 signals:
     void stateUpdated(const QPaintEngineState &state);
     void pathDrawn(const QPainterPath &path);
+    void polylineDrawn(const QPainterPath &path);
 };
+
+// Also used by the default implementation of the QPoint overload and of drawLines()
+void MyPaintEngine::drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode)
+{
+    if (pointCount < 1)
+        return;
+    QPainterPath path(points[0]);
+    for (int i = 1; i < pointCount; ++i)
+        path.lineTo(points[i]);
+    if (mode == PolylineMode) {
+        emit polylineDrawn(path);
+    } else {
+        path.closeSubpath();
+        path.setFillRule(mode == WindingMode ? Qt::WindingFill : Qt::OddEvenFill);
+        emit pathDrawn(path);
+    }
+}
 
 CodePaintDevice::CodePaintDevice(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features)
     : QObject(parent)
@@ -35,6 +56,7 @@ CodePaintDevice::CodePaintDevice(const QString &prefix, QObject *parent, QPaintE
 {
     connect(m_paintEngine, &MyPaintEngine::stateUpdated, this, &CodePaintDevice::updateState);
     connect(m_paintEngine, &MyPaintEngine::pathDrawn, this, &CodePaintDevice::onDrawPath);
+    connect(m_paintEngine, &MyPaintEngine::polylineDrawn, this, &CodePaintDevice::drawPolyline);
 }
 
 void CodePaintDevice::addElement(const Element &element)
@@ -73,6 +95,14 @@ void CodePaintDevice::updateState(const QPaintEngineState &state)
     m_brush = state.brush();
     m_opacity = state.opacity();
     m_activeTransform = state.transform();
+}
+
+void CodePaintDevice::drawPolyline(const QPainterPath &path)
+{
+    // Polylines are stroked, never filled
+    const QBrush brush = std::exchange(m_brush, QBrush(Qt::NoBrush));
+    onDrawPath(path);
+    m_brush = brush;
 }
 
 QString CodePaintDeviceQt::code() const
@@ -165,6 +195,7 @@ void CodePaintDeviceHTML5Canvas::onDrawPath(const QPainterPath &path)
 
     addStatement("c.beginPath()");
     const QPainterPath transformedPath = m_activeTransform.map(path);
+    QPointF subpathStart;
     for (int i = 0; i < transformedPath.elementCount(); ++i) {
         const QPainterPath::Element &element = transformedPath.elementAt(i);
         switch (element.type) {
@@ -180,11 +211,14 @@ void CodePaintDeviceHTML5Canvas::onDrawPath(const QPainterPath &path)
         }
         case QPainterPath::MoveToElement:
         default:
+            subpathStart = element;
             addStatement("c.moveTo(" + point(element) + ")");
             break;
         }
     }
-    addStatement("c.closePath()");
+    // Keep open paths, e.g. polylines, open when stroking
+    if (transformedPath.currentPosition() == subpathStart)
+        addStatement("c.closePath()");
 
     if (!qFuzzyCompare(m_opacity, m_activeOpacity)) {
         m_activeOpacity = m_opacity;
