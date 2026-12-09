@@ -1,11 +1,19 @@
-#ifndef CODEPAINTDEVICE_H
-#define CODEPAINTDEVICE_H
+#pragma once
 
-#include <QtCore/QObject>
-#include <QtGui/QPaintDevice>
-#include <QtGui/QPaintEngine>
+#include <QBrush>
+#include <QList>
+#include <QObject>
+#include <QPaintDevice>
+#include <QPaintEngine>
+#include <QPen>
+#include <QRectF>
+#include <QString>
+#include <QTransform>
 
-struct Element {
+class MyPaintEngine;
+
+struct Element
+{
     QString id;
     QRectF rect;
     QString code; // Convenience for CodePaintDevice subclasses
@@ -16,58 +24,52 @@ class CodePaintDevice : public QObject, public QPaintDevice
     Q_OBJECT
 
 public:
-    explicit CodePaintDevice(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features);
-    virtual ~CodePaintDevice();
+    CodePaintDevice(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features);
 
-    void addElement(const Element &id);
+    void addElement(const Element &element);
     virtual QString code() const = 0;
 
 protected:
-    QPaintEngine *paintEngine() const;
-    int metric(PaintDeviceMetric m) const;
+    QPaintEngine *paintEngine() const override;
+    int metric(PaintDeviceMetric m) const override;
 
-    virtual void onNewElement(const Element &id) = 0;
+    virtual void onNewElement(const Element &element) = 0;
     virtual void onDrawPath(const QPainterPath &path) = 0;
 
-private slots:
-    void updateState(const QPaintEngineState &state);
-    void drawPath(const QPainterPath &path);
-
-protected:
     QString m_prefix;
-    QPen m_pen;
-    QBrush m_brush;
-    QPen m_activePen;
-    QBrush m_activeBrush;
-    qreal m_opacity;
-    qreal m_activeOpacity;
+    QPen m_pen{Qt::NoPen};
+    QBrush m_brush{Qt::NoBrush};
+    QPen m_activePen{Qt::NoPen};
+    QBrush m_activeBrush{Qt::NoBrush};
+    qreal m_opacity = 1;
+    qreal m_activeOpacity = 1;
     QTransform m_activeTransform;
     QList<Element> m_elements;
 
 private:
-    mutable class MyPaintEngine *m_paintEngine;
+    void updateState(const QPaintEngineState &state);
+
+    MyPaintEngine *m_paintEngine = nullptr;
 };
 
 class CodePaintDeviceQt : public CodePaintDevice
 {
 public:
-    QString code() const;
+    QString code() const override;
 
 protected:
-    void onNewElement(const Element &id);
-    void onDrawPath(const QPainterPath &path);
+    void onNewElement(const Element &element) override;
+    void onDrawPath(const QPainterPath &path) override;
 };
 
 class CodePaintDeviceHTML5Canvas : public CodePaintDevice
 {
 public:
-    CodePaintDeviceHTML5Canvas(const QString &prefix, QObject *parent = 0);
+    explicit CodePaintDeviceHTML5Canvas(const QString &prefix, QObject *parent = nullptr);
 
-    QString code() const;
+    QString code() const override;
 
 protected:
-    void onNewElement(const Element &id);
-    void onDrawPath(const QPainterPath &path);
+    void onNewElement(const Element &element) override;
+    void onDrawPath(const QPainterPath &path) override;
 };
-
-#endif // CODEPAINTDEVICE_H
