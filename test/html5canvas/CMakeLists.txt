@@ -11,7 +11,8 @@ add_test(NAME html5canvas_compare
 )
 set_tests_properties(html5canvas_compare PROPERTIES FIXTURES_REQUIRED html5canvas)
 
-# Regenerates test.js after an intended change of the generated code
+# Regenerates test.js after an intended change of the generated code. Builds svg2paint first,
+# because the $<TARGET_FILE:svg2paint> in the command implies that dependency.
 add_custom_target(update_html5canvas_test
     COMMAND ${svg2paint_command} --name animals --output ${test_js} ${test_svg} ${test_elements}
     SOURCES
