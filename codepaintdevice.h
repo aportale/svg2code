@@ -53,7 +53,7 @@ private:
     MyPaintEngine *m_paintEngine = nullptr;
 };
 
-class CodePaintDeviceQt : public CodePaintDevice
+class CodePaintDeviceQPainter : public CodePaintDevice
 {
 public:
     QString code() const override;

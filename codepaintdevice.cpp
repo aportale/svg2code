@@ -105,16 +105,16 @@ void CodePaintDevice::drawPolyline(const QPainterPath &path)
     m_brush = brush;
 }
 
-QString CodePaintDeviceQt::code() const
+QString CodePaintDeviceQPainter::code() const
 {
     return {};
 }
 
-void CodePaintDeviceQt::onNewElement(const Element &)
+void CodePaintDeviceQPainter::onNewElement(const Element &)
 {
 }
 
-void CodePaintDeviceQt::onDrawPath(const QPainterPath &)
+void CodePaintDeviceQPainter::onDrawPath(const QPainterPath &)
 {
 }
 
