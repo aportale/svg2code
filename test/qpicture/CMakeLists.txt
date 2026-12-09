@@ -2,7 +2,7 @@
 set(picture_dir ${CMAKE_CURRENT_BINARY_DIR}/pictures)
 
 add_test(NAME qpicture_generate
-    COMMAND ${svg2code_command} --backend qpicture --output ${picture_dir}
+    COMMAND ${svg2paint_command} --backend qpicture --output ${picture_dir}
         ${test_svg} ${test_elements}
 )
 set_tests_properties(qpicture_generate PROPERTIES FIXTURES_SETUP qpicture)

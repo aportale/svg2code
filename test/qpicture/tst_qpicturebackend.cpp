@@ -1,4 +1,4 @@
-// Draws the QPicture files that svg2code saved for SVG elements, and compares the result with
+// Draws the QPicture files that svg2paint saved for SVG elements, and compares the result with
 // QtSvg's rendering of the same elements.
 
 #include "imagecomparison.h"

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(svg2code LANGUAGES CXX)
+project(svg2paint LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Svg Test)
 
@@ -19,10 +19,10 @@ qt_add_library(codepaintdevice STATIC
 target_include_directories(codepaintdevice PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(codepaintdevice PUBLIC Qt6::Gui)
 
-qt_add_executable(svg2code
+qt_add_executable(svg2paint
     main.cpp
 )
-target_link_libraries(svg2code PRIVATE codepaintdevice Qt6::Svg)
+target_link_libraries(svg2paint PRIVATE codepaintdevice Qt6::Svg)
 
 enable_testing()
 add_subdirectory(test)

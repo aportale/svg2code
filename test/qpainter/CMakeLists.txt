@@ -1,10 +1,10 @@
-# Compiles the code that svg2code generates into a test, which compares its drawing with
+# Compiles the code that svg2paint generates into a test, which compares its drawing with
 # QtSvg's
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/animals.h
-    COMMAND ${svg2code_command} --backend qpainter --name animals
+    COMMAND ${svg2paint_command} --backend qpainter --name animals
         --output ${CMAKE_CURRENT_BINARY_DIR}/animals.h ${test_svg} ${test_elements}
-    DEPENDS svg2code ${test_svg}
+    DEPENDS svg2paint ${test_svg}
     VERBATIM
 )
 qt_add_executable(tst_qpainterbackend
