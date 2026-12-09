@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QList>
 #include <QPicture>
 #include <QRectF>
@@ -15,10 +16,12 @@ public:
     // next element.
     QPaintDevice *addElement(const QString &id, const QRectF &bounds);
 
-    // Saves the pictures in the directory dirPath, which is created if needed, or in the current
-    // directory if dirPath is empty
+    // Saves the pictures as <id>.qpic files in the directory dirPath, which is created if needed
     bool write(const QString &dirPath);
     QString errorString() const;
+
+    // The contents of the .qpic file of the single element
+    QByteArray data() const;
 
 private:
     struct Picture

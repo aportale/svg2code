@@ -37,3 +37,10 @@ QString QPictureWriter::errorString() const
 {
     return m_errorString;
 }
+
+QByteArray QPictureWriter::data() const
+{
+    Q_ASSERT(m_pictures.size() == 1); // A .qpic file holds one picture
+    const QPicture &picture = m_pictures.first().picture;
+    return QByteArray(picture.data(), picture.size());
+}

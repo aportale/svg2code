@@ -10,8 +10,16 @@
 #include <QRegularExpression>
 #include <QSvgRenderer>
 
+#include <cstdio>
 #include <iostream>
 #include <optional>
+
+#ifdef Q_OS_WIN
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -37,8 +45,7 @@ struct Options
     QStringList elementIds;
     Backend backend = Backend::HTML5Canvas;
     QString objectName; // Only for the code backends
-    QString output; // The code file or the picture directory. Empty for the standard output or
-                    // the current directory.
+    QString output; // The code file or the picture directory. Empty for the standard output.
 };
 
 static std::optional<Backend> backendFromName(const QString &name)
@@ -50,6 +57,15 @@ static std::optional<Backend> backendFromName(const QString &name)
     if (name == "qpicture"_L1)
         return Backend::QPicture;
     return std::nullopt;
+}
+
+static bool isTerminal(FILE *stream)
+{
+#ifdef Q_OS_WIN
+    return _isatty(_fileno(stream));
+#else
+    return isatty(fileno(stream));
+#endif
 }
 
 // Valid in all generated languages
@@ -74,9 +90,10 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
                                            u"backend"_s, u"html5canvas"_s);
     const QCommandLineOption outputOption({u"o"_s, u"output"_s},
                                           u"Write the code to the file <path> instead of the"
-                                          " standard output. With qpicture, save the"
-                                          " <elementid>.qpic files in the directory <path>"
-                                          " instead of the current one."_s,
+                                          " standard output. With qpicture, write the pictures"
+                                          " as <elementid>.qpic files to the directory <path>,"
+                                          " instead of a single picture to the standard"
+                                          " output. A <path> of - means the standard output."_s,
                                           u"path"_s);
     const QCommandLineOption nameOption({u"n"_s, u"name"_s},
                                         u"Name of the generated object. Defaults to the base name of"
@@ -117,6 +134,22 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
     }
 
     options.output = parser.value(outputOption);
+    if (options.output == "-"_L1) // The POSIX convention for the standard output
+        options.output.clear();
+    if (options.backend == Backend::QPicture && options.output.isEmpty()) {
+        // A .qpic file holds one picture
+        if (options.elementIds.size() > 1) {
+            std::cerr << "The standard output takes a single picture."
+                         " Write several to a directory with --output.\n";
+            return std::nullopt;
+        }
+        // Like gzip, keep binary data off terminals
+        if (isTerminal(stdout)) {
+            std::cerr << "Not writing a picture to a terminal. Redirect the standard output,"
+                         " or write to a directory with --output.\n";
+            return std::nullopt;
+        }
+    }
 
     return options;
 }
@@ -140,6 +173,33 @@ static ExitCode loadSvg(QSvgRenderer &svgRenderer, const QString &svgFileName,
     return Success;
 }
 
+// Writes data to the file, or to the standard output if fileName is empty
+static ExitCode writeOutput(const QByteArray &data, const QString &fileName)
+{
+    QFile file(fileName);
+    bool opened = false;
+    if (fileName.isEmpty()) {
+#ifdef Q_OS_WIN
+        // Like into a file, write line ends and pictures without translating them
+        _setmode(_fileno(stdout), _O_BINARY);
+#endif
+        opened = file.open(stdout, QIODevice::WriteOnly);
+    } else {
+        opened = file.open(QIODevice::WriteOnly);
+    }
+
+    // Flushing reports errors like a full disk
+    if (!opened || file.write(data) != data.size() || !file.flush()) {
+        std::cerr << "Cannot write to "
+                  << qPrintable(fileName.isEmpty() ? u"the standard output"_s
+                                                   : u"'%1'"_s.arg(fileName))
+                  << ".\n";
+        return WriteError;
+    }
+
+    return Success;
+}
+
 // Paints the elements on the writer, and writes its code to fileName, or to the standard output
 // if fileName is empty
 static ExitCode writeCode(QSvgRenderer &svgRenderer, const QStringList &elementIds,
@@ -153,21 +213,12 @@ static ExitCode writeCode(QSvgRenderer &svgRenderer, const QStringList &elementI
     }
     p.end();
 
-    QFile file(fileName);
-    const bool opened = fileName.isEmpty() ? file.open(stdout, QIODevice::WriteOnly)
-                                           : file.open(QIODevice::WriteOnly);
-    if (!opened) {
-        std::cerr << "Cannot write to '" << qPrintable(fileName) << "'.\n";
-        return WriteError;
-    }
-
-    file.write(writer.code().toUtf8());
-
-    return Success;
+    return writeOutput(writer.code().toUtf8(), fileName);
 }
 
-// Paints each element on a picture, and writes the pictures as <elementId>.qpic in the
-// directory dirPath, or in the current directory if dirPath is empty
+// Paints each element on a picture, and writes the pictures as <elementId>.qpic files to the
+// directory dirPath. If dirPath is empty, writes the picture of the single element to the
+// standard output.
 static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elementIds,
                               const QString &dirPath)
 {
@@ -177,6 +228,9 @@ static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elem
         QPainter p(writer.addElement(elementId, bounds));
         svgRenderer.render(&p, elementId, bounds);
     }
+
+    if (dirPath.isEmpty())
+        return writeOutput(writer.data(), dirPath);
 
     if (!writer.write(dirPath)) {
         std::cerr << qPrintable(writer.errorString()) << '\n';
