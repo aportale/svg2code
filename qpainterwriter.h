@@ -1,11 +1,11 @@
 #pragma once
 
-#include "codepaintdevice.h"
+#include "codewriter.h"
 
-class CodePaintDeviceQPainter : public CodePaintDevice
+class QPainterWriter : public CodeWriter
 {
 public:
-    explicit CodePaintDeviceQPainter(const QString &prefix, QObject *parent = nullptr);
+    explicit QPainterWriter(const QString &prefix, QObject *parent = nullptr);
 
     QString code() const override;
 

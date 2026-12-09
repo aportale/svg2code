@@ -10,21 +10,21 @@
 #include <QString>
 #include <QTransform>
 
-class MyPaintEngine;
+class CodePaintEngine;
 
 struct Element
 {
     QString id;
     QRectF rect;
-    QString code; // Convenience for CodePaintDevice subclasses
+    QString code; // Convenience for CodeWriter subclasses
 };
 
-class CodePaintDevice : public QObject, public QPaintDevice
+class CodeWriter : public QObject, public QPaintDevice
 {
     Q_OBJECT
 
 public:
-    CodePaintDevice(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features);
+    CodeWriter(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features);
 
     void addElement(const Element &element);
     virtual QString code() const = 0;
@@ -50,5 +50,5 @@ private:
     void updateState(const QPaintEngineState &state);
     void drawPolyline(const QPainterPath &path);
 
-    MyPaintEngine *m_paintEngine = nullptr;
+    CodePaintEngine *m_paintEngine = nullptr;
 };

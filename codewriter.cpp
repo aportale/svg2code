@@ -1,15 +1,15 @@
-#include "codepaintdevice.h"
+#include "codewriter.h"
 
 #include <QPainterPath>
 
 #include <utility>
 
-class MyPaintEngine : public QObject, public QPaintEngine
+class CodePaintEngine : public QObject, public QPaintEngine
 {
     Q_OBJECT
 
 public:
-    MyPaintEngine(QObject *parent, PaintEngineFeatures features)
+    CodePaintEngine(QObject *parent, PaintEngineFeatures features)
         : QObject(parent)
         , QPaintEngine(features)
     {}
@@ -29,7 +29,7 @@ signals:
 };
 
 // Also used by the default implementation of the QPoint overload and of drawLines()
-void MyPaintEngine::drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode)
+void CodePaintEngine::drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode)
 {
     if (pointCount < 1)
         return;
@@ -45,17 +45,18 @@ void MyPaintEngine::drawPolygon(const QPointF *points, int pointCount, PolygonDr
     }
 }
 
-CodePaintDevice::CodePaintDevice(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features)
+CodeWriter::CodeWriter(const QString &prefix, QObject *parent,
+                       QPaintEngine::PaintEngineFeatures features)
     : QObject(parent)
     , m_prefix(prefix)
-    , m_paintEngine(new MyPaintEngine(this, features))
+    , m_paintEngine(new CodePaintEngine(this, features))
 {
-    connect(m_paintEngine, &MyPaintEngine::stateUpdated, this, &CodePaintDevice::updateState);
-    connect(m_paintEngine, &MyPaintEngine::pathDrawn, this, &CodePaintDevice::onDrawPath);
-    connect(m_paintEngine, &MyPaintEngine::polylineDrawn, this, &CodePaintDevice::drawPolyline);
+    connect(m_paintEngine, &CodePaintEngine::stateUpdated, this, &CodeWriter::updateState);
+    connect(m_paintEngine, &CodePaintEngine::pathDrawn, this, &CodeWriter::onDrawPath);
+    connect(m_paintEngine, &CodePaintEngine::polylineDrawn, this, &CodeWriter::drawPolyline);
 }
 
-void CodePaintDevice::addElement(const Element &element)
+void CodeWriter::addElement(const Element &element)
 {
     m_pen.setStyle(Qt::NoPen);
     m_brush.setStyle(Qt::NoBrush);
@@ -66,12 +67,12 @@ void CodePaintDevice::addElement(const Element &element)
     m_elements.append(element);
 }
 
-QPaintEngine *CodePaintDevice::paintEngine() const
+QPaintEngine *CodeWriter::paintEngine() const
 {
     return m_paintEngine;
 }
 
-int CodePaintDevice::metric(PaintDeviceMetric m) const
+int CodeWriter::metric(PaintDeviceMetric m) const
 {
     switch (m) {
     case PdmDevicePixelRatio:
@@ -82,7 +83,7 @@ int CodePaintDevice::metric(PaintDeviceMetric m) const
     }
 }
 
-void CodePaintDevice::updateState(const QPaintEngineState &state)
+void CodeWriter::updateState(const QPaintEngineState &state)
 {
     m_pen = state.pen();
     // Qt 6's QtSvg disables strokes via a pen with Qt::NoBrush instead of Qt::NoPen
@@ -93,7 +94,7 @@ void CodePaintDevice::updateState(const QPaintEngineState &state)
     m_activeTransform = state.transform();
 }
 
-void CodePaintDevice::drawPolyline(const QPainterPath &path)
+void CodeWriter::drawPolyline(const QPainterPath &path)
 {
     // Polylines are stroked, never filled
     const QBrush brush = std::exchange(m_brush, QBrush(Qt::NoBrush));
@@ -101,4 +102,4 @@ void CodePaintDevice::drawPolyline(const QPainterPath &path)
     m_brush = brush;
 }
 
-#include "codepaintdevice.moc"
+#include "codewriter.moc"

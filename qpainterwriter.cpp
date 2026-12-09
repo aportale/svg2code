@@ -1,13 +1,13 @@
-#include "codepaintdeviceqpainter.h"
+#include "qpainterwriter.h"
 
 #include <QLocale>
 #include <QStringList>
 
 using namespace Qt::StringLiterals;
 
-CodePaintDeviceQPainter::CodePaintDeviceQPainter(const QString &prefix, QObject *parent)
-    : CodePaintDevice(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform
-                                      | QPaintEngine::ConstantOpacity | QPaintEngine::BrushStroke)
+QPainterWriter::QPainterWriter(const QString &prefix, QObject *parent)
+    : CodeWriter(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform
+                                 | QPaintEngine::ConstantOpacity | QPaintEngine::BrushStroke)
 {
 }
 
@@ -24,7 +24,7 @@ static QString stringLiteral(const QString &string)
     return u"u\"%1\""_s.arg(escaped);
 }
 
-QString CodePaintDeviceQPainter::code() const
+QString QPainterWriter::code() const
 {
     QStringList elements;
     elements.reserve(m_elements.size());
@@ -92,10 +92,10 @@ inline void draw(QPainter *painter, QStringView id, const QRectF &target)
 )cpp"_s.arg(m_prefix, elements.join(u",\n"));
 }
 
-void CodePaintDeviceQPainter::onNewElement(const Element &)
+void QPainterWriter::onNewElement(const Element &)
 {
 }
 
-void CodePaintDeviceQPainter::onDrawPath(const QPainterPath &)
+void QPainterWriter::onDrawPath(const QPainterPath &)
 {
 }

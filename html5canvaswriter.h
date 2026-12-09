@@ -1,11 +1,11 @@
 #pragma once
 
-#include "codepaintdevice.h"
+#include "codewriter.h"
 
-class CodePaintDeviceHTML5Canvas : public CodePaintDevice
+class HTML5CanvasWriter : public CodeWriter
 {
 public:
-    explicit CodePaintDeviceHTML5Canvas(const QString &prefix, QObject *parent = nullptr);
+    explicit HTML5CanvasWriter(const QString &prefix, QObject *parent = nullptr);
 
     QString code() const override;
 

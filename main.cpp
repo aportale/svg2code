@@ -1,5 +1,5 @@
-#include "codepaintdevicehtml5canvas.h"
-#include "codepaintdeviceqpainter.h"
+#include "html5canvaswriter.h"
+#include "qpainterwriter.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -142,17 +142,17 @@ static ExitCode loadSvg(QSvgRenderer &svgRenderer, const QString &svgFileName,
 }
 
 static QString generateCode(QSvgRenderer &svgRenderer, const QStringList &elementIds,
-                            CodePaintDevice &codePaintDevice)
+                            CodeWriter &writer)
 {
-    QPainter p(&codePaintDevice);
+    QPainter p(&writer);
     for (const QString &elementId : elementIds) {
         const Element element{elementId, svgRenderer.boundsOnElement(elementId), {}};
-        codePaintDevice.addElement(element);
+        writer.addElement(element);
         svgRenderer.render(&p, element.id, element.rect);
     }
     p.end();
 
-    return codePaintDevice.code();
+    return writer.code();
 }
 
 // Writes to the standard output if fileName is empty
@@ -208,12 +208,12 @@ static ExitCode exportElements(QSvgRenderer &svgRenderer, const Options &options
 {
     switch (options.backend) {
     case Backend::HTML5Canvas: {
-        CodePaintDeviceHTML5Canvas device(options.objectName);
-        return writeCode(generateCode(svgRenderer, options.elementIds, device), options.output);
+        HTML5CanvasWriter writer(options.objectName);
+        return writeCode(generateCode(svgRenderer, options.elementIds, writer), options.output);
     }
     case Backend::QPainter: {
-        CodePaintDeviceQPainter device(options.objectName);
-        return writeCode(generateCode(svgRenderer, options.elementIds, device), options.output);
+        QPainterWriter writer(options.objectName);
+        return writeCode(generateCode(svgRenderer, options.elementIds, writer), options.output);
     }
     case Backend::QPicture:
         return savePictures(svgRenderer, options.elementIds, options.output);

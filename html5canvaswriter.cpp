@@ -1,4 +1,4 @@
-#include "codepaintdevicehtml5canvas.h"
+#include "html5canvaswriter.h"
 
 #include <QColor>
 #include <QPainterPath>
@@ -6,9 +6,9 @@
 
 using namespace Qt::StringLiterals;
 
-CodePaintDeviceHTML5Canvas::CodePaintDeviceHTML5Canvas(const QString &prefix, QObject *parent)
-    : CodePaintDevice(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform
-                                      | QPaintEngine::ConstantOpacity | QPaintEngine::BrushStroke)
+HTML5CanvasWriter::HTML5CanvasWriter(const QString &prefix, QObject *parent)
+    : CodeWriter(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform
+                                 | QPaintEngine::ConstantOpacity | QPaintEngine::BrushStroke)
 {
 }
 
@@ -22,7 +22,7 @@ static QString point(const QPainterPath::Element &element)
     return number(element.x) + ", " + number(element.y);
 }
 
-QString CodePaintDeviceHTML5Canvas::code() const
+QString HTML5CanvasWriter::code() const
 {
     QStringList elements;
     elements.reserve(m_elements.size());
@@ -59,7 +59,7 @@ var %1 = {
 )js"_s.arg(m_prefix, elements.join(u",\n"));
 }
 
-void CodePaintDeviceHTML5Canvas::onNewElement(const Element &)
+void HTML5CanvasWriter::onNewElement(const Element &)
 {
 }
 
@@ -71,7 +71,7 @@ static QString toCssStyle(const QColor &color)
     return u"rgba(%1, %2)"_s.arg(rgb, QString::number(color.alphaF(), 'f', 1));
 }
 
-void CodePaintDeviceHTML5Canvas::onDrawPath(const QPainterPath &path)
+void HTML5CanvasWriter::onDrawPath(const QPainterPath &path)
 {
     if (m_pen.style() == Qt::NoPen && m_brush.style() == Qt::NoBrush)
         return;
