@@ -14,5 +14,5 @@ qt_add_executable(tst_qpainterbackend
 target_include_directories(tst_qpainterbackend PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(tst_qpainterbackend PRIVATE TEST_SVG="${test_svg}")
 target_link_libraries(tst_qpainterbackend PRIVATE Qt6::Gui Qt6::Svg Qt6::Test)
-add_test(NAME qpainter COMMAND tst_qpainterbackend)
-set_tests_properties(qpainter PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+add_test(NAME qpainter_compare COMMAND tst_qpainterbackend)
+set_tests_properties(qpainter_compare PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)

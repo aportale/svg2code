@@ -1,3 +1,7 @@
+# Each backend has its own subdirectory. Its tests are named <backend>_<step>, with the
+# backend as --backend names it. The steps are 'generate', which runs svg2code, and
+# 'compare', which compares the generated code or its drawing with a reference.
+
 # Input shared by the tests of all backends
 set(test_svg ${CMAKE_CURRENT_SOURCE_DIR}/somesvg.svg)
 set(test_elements cat dog)
