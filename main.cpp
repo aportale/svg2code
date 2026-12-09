@@ -1,13 +1,12 @@
 #include "html5canvaswriter.h"
 #include "qpainterwriter.h"
+#include "qpicturewriter.h"
 
 #include <QCommandLineParser>
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QPainter>
-#include <QPicture>
 #include <QRegularExpression>
 #include <QSvgRenderer>
 
@@ -171,34 +170,21 @@ static ExitCode writeCode(const QString &code, const QString &fileName)
     return Success;
 }
 
-// Saves each element as <elementId>.qpic in the directory dirPath, which is created if needed,
-// or in the current directory if dirPath is empty. A picture draws its element where it is in
-// the SVG file, and its bounding rectangle is the element's bounds, rounded outwards to whole
-// pixels.
-static ExitCode savePictures(QSvgRenderer &svgRenderer, const QStringList &elementIds,
-                             const QString &dirPath)
+// Writes each element as <elementId>.qpic in the directory dirPath, or in the current directory
+// if dirPath is empty
+static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elementIds,
+                              const QString &dirPath)
 {
-    const QDir dir(dirPath);
-    if (!dir.mkpath(u"."_s)) {
-        std::cerr << "Cannot create the directory '" << qPrintable(dirPath) << "'.\n";
-        return WriteError;
-    }
-
+    QPictureWriter writer;
     for (const QString &elementId : elementIds) {
         const QRectF bounds = svgRenderer.boundsOnElement(elementId);
-        QPicture picture;
-        // Before painting, because the picture's data gets its bounding rectangle when painting
-        // begins and ends
-        picture.setBoundingRect(bounds.toAlignedRect());
-        QPainter p(&picture);
+        QPainter p(writer.addElement(elementId, bounds));
         svgRenderer.render(&p, elementId, bounds);
-        p.end();
+    }
 
-        const QString fileName = dir.filePath(elementId + ".qpic"_L1);
-        if (!picture.save(fileName)) {
-            std::cerr << "Cannot write to '" << qPrintable(fileName) << "'.\n";
-            return WriteError;
-        }
+    if (!writer.write(dirPath)) {
+        std::cerr << qPrintable(writer.errorString()) << '\n';
+        return WriteError;
     }
 
     return Success;
@@ -216,7 +202,7 @@ static ExitCode exportElements(QSvgRenderer &svgRenderer, const Options &options
         return writeCode(generateCode(svgRenderer, options.elementIds, writer), options.output);
     }
     case Backend::QPicture:
-        return savePictures(svgRenderer, options.elementIds, options.output);
+        return writePictures(svgRenderer, options.elementIds, options.output);
     }
     Q_UNREACHABLE_RETURN(UsageError);
 }
