@@ -1,43 +1,63 @@
-var catalog = {
-    create: function(collections) {
-		var parent = document.getElementsByTagName('body')[0];
-		for (var i in collections) {
-			var h1 = document.createElement('h1');
-			parent.appendChild(h1);
-			h1.innerHTML = i;
+// Shows the elements of the collections that svg2paint generated: each one drawn into a canvas,
+// with its id and bounds
+const catalog = {
+    // Size of a canvas, and the margin around the element in it, in CSS pixels
+    canvasSize: 200,
+    margin: 16,
 
-			var ul = document.createElement('ul');
-			parent.appendChild(ul);
+    create(parent, collections) {
+        for (const [name, collection] of Object.entries(collections)) {
+            const section = document.createElement('section');
 
-			var collection = collections[i];
+            const heading = document.createElement('h2');
+            const ids = Object.keys(collection.elements);
+            heading.textContent = name;
+            const count = document.createElement('span');
+            count.className = 'count';
+            count.textContent = ids.length === 1 ? '1 element' : ids.length + ' elements';
+            heading.append(' ', count);
 
-			for (var j in collection.elements) {
-				var element = collection.elements[j];
-				var li = document.createElement('li');
-				ul.appendChild(li);
+            const list = document.createElement('ul');
+            for (const id of ids)
+                list.appendChild(catalog.createItem(collection, id));
 
-				var idDiv = document.createElement('div');
-				idDiv.innerHTML = element.id;
+            section.append(heading, list);
+            parent.appendChild(section);
+        }
+    },
 
-				var canvasWidth = 200;
-				var canvasHeight = 200;
-				var widthToHeightRatio = element.bounds.width / element.bounds.height;
-				var scaleFactor = Math.min(canvasWidth / element.bounds.width, canvasHeight / element.bounds.height);
-				var renderWidth = element.bounds.width * scaleFactor;
-				var renderHeight = element.bounds.height * scaleFactor;
+    createItem(collection, id) {
+        const size = catalog.canvasSize;
+        const bounds = collection.elements[id].bounds;
+        const scale = Math.min((size - 2 * catalog.margin) / bounds.width,
+                               (size - 2 * catalog.margin) / bounds.height);
+        const width = bounds.width * scale;
+        const height = bounds.height * scale;
 
-				var canvas = document.createElement('canvas');
-				li.appendChild(canvas);
-				var context = canvas.getContext('2d');
-				canvas.width = canvasWidth;
-				canvas.height = canvasHeight;
+        // As many canvas pixels as device pixels, to be sharp on high-DPI screens
+        const ratio = window.devicePixelRatio || 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = size * ratio;
+        canvas.height = size * ratio;
+        canvas.style.width = canvas.style.height = size + 'px';
+        const context = canvas.getContext('2d');
+        context.scale(ratio, ratio);
+        collection.draw(context, id, (size - width) / 2, (size - height) / 2, width, height);
 
-				collection.draw(context, j, (canvasWidth - renderWidth) / 2, (canvasHeight - renderHeight) / 2, renderWidth, renderHeight)
+        const name = document.createElement('div');
+        name.className = 'id';
+        name.textContent = id;
+        const details = document.createElement('div');
+        details.className = 'bounds';
+        details.textContent = bounds.width.toFixed(1) + ' × ' + bounds.height.toFixed(1)
+            + ' at ' + bounds.x.toFixed(1) + ', ' + bounds.y.toFixed(1);
+        const caption = document.createElement('figcaption');
+        caption.append(name, details);
 
-				var idDiv = document.createElement('div');
-				idDiv.innerHTML = element.id;
-				li.appendChild(idDiv);
-			}
-		}
-	}
-}
+        const figure = document.createElement('figure');
+        figure.append(canvas, caption);
+        const item = document.createElement('li');
+        item.appendChild(figure);
+        return item;
+    },
+};

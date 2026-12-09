@@ -1,16 +1,22 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
+<!DOCTYPE html>
+<html lang="en">
     <head>
-        <title>svg2paint - test</title>
-        <link rel="stylesheet" type="text/css" href="catalog.css" media="screen">
-        <script type="text/javascript" src="test.js"></script>
-        <script type="text/javascript" src="catalog.js"></script>
-        <script type="text/javascript">
-            window.onload = function()
-            {
-                catalog.create({'animals': animals});
-            }
-        </script>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>svg2paint - html5canvas test</title>
+        <link rel="stylesheet" href="catalog.css">
+        <script src="test.js"></script>
+        <script src="catalog.js"></script>
     </head>
-    <body></body>
+    <body>
+        <header>
+            <h1>svg2paint <span class="backend">html5canvas</span></h1>
+            <p>Each canvas runs the drawing code that svg2paint generated in
+                <code>test.js</code> from <code>somesvg.svg</code>.</p>
+        </header>
+        <main id="catalog"></main>
+        <script>
+            catalog.create(document.getElementById('catalog'), {'animals': animals});
+        </script>
+    </body>
 </html>
