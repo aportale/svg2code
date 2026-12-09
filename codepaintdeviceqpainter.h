@@ -5,6 +5,8 @@
 class CodePaintDeviceQPainter : public CodePaintDevice
 {
 public:
+    explicit CodePaintDeviceQPainter(const QString &prefix, QObject *parent = nullptr);
+
     QString code() const override;
 
 protected:
