@@ -140,8 +140,10 @@ static ExitCode loadSvg(QSvgRenderer &svgRenderer, const QString &svgFileName,
     return Success;
 }
 
-static QString generateCode(QSvgRenderer &svgRenderer, const QStringList &elementIds,
-                            CodeWriter &writer)
+// Paints the elements on the writer, and writes its code to fileName, or to the standard output
+// if fileName is empty
+static ExitCode writeCode(QSvgRenderer &svgRenderer, const QStringList &elementIds,
+                          CodeWriter &writer, const QString &fileName)
 {
     QPainter p(&writer);
     for (const QString &elementId : elementIds) {
@@ -151,12 +153,6 @@ static QString generateCode(QSvgRenderer &svgRenderer, const QStringList &elemen
     }
     p.end();
 
-    return writer.code();
-}
-
-// Writes to the standard output if fileName is empty
-static ExitCode writeCode(const QString &code, const QString &fileName)
-{
     QFile file(fileName);
     const bool opened = fileName.isEmpty() ? file.open(stdout, QIODevice::WriteOnly)
                                            : file.open(QIODevice::WriteOnly);
@@ -165,13 +161,13 @@ static ExitCode writeCode(const QString &code, const QString &fileName)
         return WriteError;
     }
 
-    file.write(code.toUtf8());
+    file.write(writer.code().toUtf8());
 
     return Success;
 }
 
-// Writes each element as <elementId>.qpic in the directory dirPath, or in the current directory
-// if dirPath is empty
+// Paints each element on a picture, and writes the pictures as <elementId>.qpic in the
+// directory dirPath, or in the current directory if dirPath is empty
 static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elementIds,
                               const QString &dirPath)
 {
@@ -190,16 +186,17 @@ static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elem
     return Success;
 }
 
-static ExitCode exportElements(QSvgRenderer &svgRenderer, const Options &options)
+// Writes the elements with the writer of the backend
+static ExitCode writeElements(QSvgRenderer &svgRenderer, const Options &options)
 {
     switch (options.backend) {
     case Backend::HTML5Canvas: {
         HTML5CanvasWriter writer(options.objectName);
-        return writeCode(generateCode(svgRenderer, options.elementIds, writer), options.output);
+        return writeCode(svgRenderer, options.elementIds, writer, options.output);
     }
     case Backend::QPainter: {
         QPainterWriter writer(options.objectName);
-        return writeCode(generateCode(svgRenderer, options.elementIds, writer), options.output);
+        return writeCode(svgRenderer, options.elementIds, writer, options.output);
     }
     case Backend::QPicture:
         return writePictures(svgRenderer, options.elementIds, options.output);
@@ -221,5 +218,5 @@ int main(int argc, char *argv[])
         return result;
     }
 
-    return exportElements(svgRenderer, *options);
+    return writeElements(svgRenderer, *options);
 }
