@@ -4,7 +4,7 @@
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
+    QGuiApplication a(argc, argv);
 
     QSvgRenderer svgRenderer(QString::fromLatin1(":/somesvg.svg"));
     CodePaintDeviceHTML5Canvas cpdHTML5Canvas("animals");

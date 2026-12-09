@@ -11,7 +11,7 @@ class MyPaintEngine : public QObject, public QPaintEngine
     Q_OBJECT
 
 public:
-    explicit MyPaintEngine(QObject *parent = 0, PaintEngineFeatures features = 0);
+    explicit MyPaintEngine(QObject *parent = 0, PaintEngineFeatures features = PaintEngineFeatures());
 
     bool begin(QPaintDevice *pdev) override;
     bool end() override;
@@ -103,14 +103,20 @@ QPaintEngine *CodePaintDevice::paintEngine() const
 int CodePaintDevice::metric(PaintDeviceMetric m) const
 {
     switch (m) {
-    case PdmWidth:
-    default: return 100;
+    case PdmDevicePixelRatio:
+    case PdmDevicePixelRatioScaled:
+        return QPaintDevice::metric(m); // Device pixel ratio of 1
+    default:
+        return 100;
     }
 }
 
 void CodePaintDevice::updateState(const QPaintEngineState &state)
 {
     m_pen = state.pen();
+    // Qt 6's QtSvg disables strokes via a pen with Qt::NoBrush instead of Qt::NoPen
+    if (m_pen.brush().style() == Qt::NoBrush)
+        m_pen.setStyle(Qt::NoPen);
     m_brush = state.brush();
     m_opacity = state.opacity();
     m_activeTransform = state.transform();
@@ -137,7 +143,8 @@ void CodePaintDeviceQt::onDrawPath(const QPainterPath &path)
 }
 
 CodePaintDeviceHTML5Canvas::CodePaintDeviceHTML5Canvas(const QString &prefix, QObject *parent)
-    : CodePaintDevice(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform | QPaintEngine::ConstantOpacity)
+    : CodePaintDevice(prefix, parent, QPaintEngine::PainterPaths | QPaintEngine::PrimitiveTransform
+                                      | QPaintEngine::ConstantOpacity | QPaintEngine::BrushStroke)
 {
 }
 

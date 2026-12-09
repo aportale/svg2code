@@ -5,9 +5,9 @@
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
+    QGuiApplication a(argc, argv);
 
-    QStringList args = QApplication::arguments();
+    QStringList args = QGuiApplication::arguments();
     const QString exeName = QFileInfo(args.takeFirst()).fileName();
 
     if (args.count() < 3) {
