@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 
 project(svg2code LANGUAGES CXX)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Svg)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Svg Test)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
