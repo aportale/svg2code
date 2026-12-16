@@ -205,7 +205,10 @@ static void paintIcon(QPainter *painter, const Icon &icon, const QRectF &target)
     painter->restore();
 }
 
-// A picture of the icon in device pixels, with a margin for strokes beyond the bounds of the icon
+// A picture of the icon in device pixels, with a margin for strokes beyond the bounds of the icon.
+// QPainter has no layers, but tinting needs the pixels of the whole icon, and fading the icon
+// shape by shape would let its shapes show through each other. In device pixels, drawing the
+// picture scales nothing.
 struct Layer
 {
     QImage image;
