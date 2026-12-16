@@ -1,6 +1,7 @@
 #include "html5canvaswriter.h"
 #include "qpainterwriter.h"
 #include "qpicturewriter.h"
+#include "svglicense.h"
 
 #include <QCommandLineParser>
 #include <QFile>
@@ -83,7 +84,9 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
 {
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        u"Generates code that draws SVG elements, or saves them as QPicture files."_s);
+        u"Generates code that draws SVG elements, or saves them as QPicture files. The code starts"
+        " with the lines of the comments before the root element of the SVG file that start with"
+        " \"Copyright\" or \"SPDX-\"."_s);
     parser.addHelpOption();
     const QCommandLineOption backendOption({u"b"_s, u"backend"_s},
                                            u"Generate code for <backend>: html5canvas or qpainter."
@@ -263,17 +266,26 @@ static ExitCode writePictures(QSvgRenderer &svgRenderer, const QStringList &elem
     return Success;
 }
 
+// Reads the copyright and license lines of the SVG file, which loadSvg() has loaded
+static QStringList svgLicenseLines(const QString &svgFileName)
+{
+    QFile file(svgFileName);
+    return file.open(QIODevice::ReadOnly) ? licenseLines(&file) : QStringList();
+}
+
 // Writes the elements with the writer of the backend
 static ExitCode writeElements(QSvgRenderer &svgRenderer, const Options &options)
 {
     switch (options.backend) {
     case Backend::HTML5Canvas: {
         HTML5CanvasWriter writer(options.objectName);
+        writer.setLicenseLines(svgLicenseLines(options.svgFileName));
         paintElements(svgRenderer, options.elementIds, writer);
         return writeOutput(writer.code().toUtf8(), options.output);
     }
     case Backend::QPainter: {
         QPainterWriter writer(options.objectName);
+        writer.setLicenseLines(svgLicenseLines(options.svgFileName));
         paintElements(svgRenderer, options.elementIds, writer);
         return writeQPainterCode(writer, options.output);
     }

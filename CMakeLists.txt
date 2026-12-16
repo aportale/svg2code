@@ -17,6 +17,8 @@ qt_add_library(writers STATIC
     qpainterwriter.h
     qpicturewriter.cpp
     qpicturewriter.h
+    svglicense.cpp
+    svglicense.h
 )
 target_include_directories(writers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(writers PUBLIC Qt6::Gui)

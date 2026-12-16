@@ -30,6 +30,8 @@ public:
     void addElement(const Element &element);
     // Says which elements use features that the generated code leaves out
     QStringList warnings() const;
+    // Copyright and license lines, which the generated code starts with
+    void setLicenseLines(const QStringList &lines);
 
 protected:
     QPaintEngine *paintEngine() const override;
@@ -42,6 +44,8 @@ protected:
     virtual void onDrawEllipse(const QRectF &rect) = 0;
     // Warns about the current element. The message follows its quoted id.
     void warn(const QString &message);
+    // The license lines as line comments, followed by an empty line. Empty without license lines.
+    QString licenseComment() const;
 
     QString m_prefix;
     QPen m_pen{Qt::NoPen};
@@ -59,4 +63,5 @@ private:
 
     CodePaintEngine *m_paintEngine = nullptr;
     QStringList m_warnings;
+    QStringList m_licenseLines;
 };

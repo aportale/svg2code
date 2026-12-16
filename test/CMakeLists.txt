@@ -1,7 +1,8 @@
 # Each backend has its own subdirectory. Its tests are named <backend>_<step>, with the
 # backend as --backend names it. The steps are 'generate', which runs svg2paint, and
 # 'compare', which compares the output or its drawing with a reference. A backend whose tests
-# generate several outputs appends their names, like html5canvas_compare_features.
+# generate several outputs appends their names, like html5canvas_compare_features. The code that
+# the backends share is tested in a subdirectory named like its test, like license.
 
 # Input shared by the tests of all backends
 set(test_svg ${CMAKE_CURRENT_SOURCE_DIR}/somesvg.svg)
@@ -21,5 +22,6 @@ target_include_directories(imagecomparison INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(imagecomparison INTERFACE Qt6::Gui)
 
 add_subdirectory(html5canvas)
+add_subdirectory(license)
 add_subdirectory(qpainter)
 add_subdirectory(qpicture)

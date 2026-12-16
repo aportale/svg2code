@@ -95,6 +95,21 @@ QStringList CodeWriter::warnings() const
     return m_warnings;
 }
 
+void CodeWriter::setLicenseLines(const QStringList &lines)
+{
+    m_licenseLines = lines;
+}
+
+QString CodeWriter::licenseComment() const
+{
+    QString comment;
+    for (const QString &line : m_licenseLines)
+        comment += "// "_L1 + line + u'\n';
+    if (!comment.isEmpty())
+        comment += u'\n';
+    return comment;
+}
+
 void CodeWriter::warn(const QString &message)
 {
     const QString warning = u"'%1' %2."_s.arg(m_elements.last().id, message);
