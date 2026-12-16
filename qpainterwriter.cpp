@@ -103,6 +103,7 @@ QString QPainterWriter::header() const
 #include <QStringView>
 
 QT_BEGIN_NAMESPACE
+class QColor;
 class QPainter;
 class QRectF;
 QT_END_NAMESPACE
@@ -117,9 +118,13 @@ bool contains(QStringView id);
 // Returns an invalid size for unknown ids
 QSizeF size(QStringView id);
 
-// Paints the icon scaled into target. Paints nothing for unknown ids. Like QtSvg, fades the icon
-// as a whole with a translucent painter.
+// Paints the icon in its own colors, scaled into target. Paints nothing for unknown ids. Like
+// QtSvg, fades the icon as a whole with a translucent painter.
 void paint(QPainter *painter, QStringView id, const QRectF &target);
+
+// Like paint(), but tints the icon like a mask with color, like Utils::Icon in Qt Creator does:
+// black becomes color, white transparent and gray translucent
+void paint(QPainter *painter, QStringView id, const QRectF &target, const QColor &color);
 
 } // namespace %1
 )cpp"_s.arg(m_prefix);
@@ -194,6 +199,43 @@ static void paintIcon(QPainter *painter, const Icon &icon, const QRectF &target)
     painter->restore();
 }
 
+// A picture of the icon in device pixels, with a margin for strokes beyond the bounds of the icon
+struct Layer
+{
+    QImage image;
+    QPoint position;
+};
+
+static Layer paintLayer(QPainter *painter, const Icon &icon, const QRectF &target,
+                        const QColor &background)
+{
+    const QTransform transform = painter->combinedTransform(); // To device pixels
+    const QRectF deviceTarget = transform.mapRect(target);
+    const qreal marginX = deviceTarget.width() * 0.1;
+    const qreal marginY = deviceTarget.height() * 0.1;
+    const QRect rect = deviceTarget.adjusted(-marginX, -marginY, marginX, marginY).toAlignedRect();
+    QImage image(rect.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(background);
+    QPainter layerPainter(&image);
+    layerPainter.setRenderHints(painter->renderHints());
+    layerPainter.translate(-rect.topLeft());
+    layerPainter.setTransform(transform, true);
+    paintIcon(&layerPainter, icon, target);
+    layerPainter.end();
+    return {image, rect.topLeft()};
+}
+
+static void drawLayer(QPainter *painter, const Layer &layer, qreal opacity)
+{
+    painter->save();
+    painter->resetTransform();
+    // Also undoes the scaling by the device pixel ratio, which resetTransform() keeps
+    painter->setTransform(painter->combinedTransform().inverted());
+    painter->setOpacity(opacity);
+    painter->drawImage(layer.position, layer.image);
+    painter->restore();
+}
+
 QStringList ids()
 {
     QStringList ids;
@@ -219,35 +261,30 @@ void paint(QPainter *painter, QStringView id, const QRectF &target)
     const Icon *icon = findIcon(id);
     if (!icon || icon->size.isEmpty())
         return;
-    if (painter->opacity() >= 1) {
+    const qreal opacity = painter->opacity();
+    // Like QtSvg, fades the icon as a whole, so that its shapes do not show through each other
+    if (opacity >= 1)
         paintIcon(painter, *icon, target);
+    else
+        drawLayer(painter, paintLayer(painter, *icon, target, Qt::transparent), opacity);
+}
+
+void paint(QPainter *painter, QStringView id, const QRectF &target, const QColor &color)
+{
+    const Icon *icon = findIcon(id);
+    if (!icon || icon->size.isEmpty())
         return;
+    // Like Utils::Icon, paints the icon over white and takes the alpha from the inverted blue
+    Layer layer = paintLayer(painter, *icon, target, Qt::white);
+    for (int y = 0; y < layer.image.height(); ++y) {
+        QRgb *pixel = reinterpret_cast<QRgb *>(layer.image.scanLine(y));
+        for (int x = 0; x < layer.image.width(); ++x) {
+            const int alpha = 255 - qBlue(pixel[x]);
+            pixel[x] = qPremultiply(qRgba(color.red(), color.green(), color.blue(), alpha));
+        }
     }
-
-    // Like QtSvg, fades the icon as a whole, so that its shapes do not show through each other:
-    // paints it opaquely on a layer of device pixels, which it draws with the opacity. The layer
-    // has a margin for strokes beyond the bounds of the icon.
-    const QTransform transform = painter->combinedTransform(); // To device pixels
-    const QRectF deviceTarget = transform.mapRect(target);
-    const qreal marginX = deviceTarget.width() * 0.1;
-    const qreal marginY = deviceTarget.height() * 0.1;
-    const QRect layerRect =
-        deviceTarget.adjusted(-marginX, -marginY, marginX, marginY).toAlignedRect();
-    QImage layer(layerRect.size(), QImage::Format_ARGB32_Premultiplied);
-    layer.fill(Qt::transparent);
-    QPainter layerPainter(&layer);
-    layerPainter.setRenderHints(painter->renderHints());
-    layerPainter.translate(-layerRect.topLeft());
-    layerPainter.setTransform(transform, true);
-    paintIcon(&layerPainter, *icon, target);
-    layerPainter.end();
-
-    painter->save();
-    painter->resetTransform();
-    // Also undoes the scaling by the device pixel ratio, which resetTransform() keeps
-    painter->setTransform(painter->combinedTransform().inverted());
-    painter->drawImage(layerRect.topLeft(), layer);
-    painter->restore();
+    // The alpha of the color fades the icon as a whole, like the opacity of the painter
+    drawLayer(painter, layer, painter->opacity() * color.alphaF());
 }
 
 } // namespace %1

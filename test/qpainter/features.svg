@@ -2,7 +2,7 @@
 <!-- Elements that use the drawing features which the QPainter backend generates code for. Each
      element has an invisible rectangle, which makes its bounds 24 by 24. -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="200" height="32" viewBox="0 0 200 32">
+     width="228" height="32" viewBox="0 0 228 32">
   <defs>
     <path id="arrow" d="M 148,16 H 162 M 156,10 162,16 156,22"
           style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
@@ -64,5 +64,15 @@
             style="fill:#cccccc;stroke:#000000;stroke-width:1"/>
     <path d="M -3,-3 3,3" transform="translate(184,16) scale(1,3)"
           style="fill:none;stroke:#cc0000;stroke-width:1" vector-effect="non-scaling-stroke"/>
+  </g>
+
+  <!-- A mask for tinting: black, gray and translucent black over a white background, with a
+       white hole -->
+  <g id="mask">
+    <rect x="200" y="4" width="24" height="24" style="fill:#ffffff"/>
+    <rect x="202" y="6" width="12" height="12" style="fill:#000000"/>
+    <circle cx="208" cy="12" r="3" style="fill:#ffffff"/>
+    <circle cx="216" cy="20" r="5" style="fill:#808080;stroke:#000000;stroke-width:1"/>
+    <rect x="203" y="14" width="8" height="12" style="fill:#000000;opacity:0.5"/>
   </g>
 </svg>

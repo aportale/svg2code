@@ -18,11 +18,15 @@ struct GeneratedCode
     bool (*contains)(QStringView id);
     QSizeF (*size)(QStringView id);
     void (*paint)(QPainter *painter, QStringView id, const QRectF &target);
+    void (*paintTinted)(QPainter *painter, QStringView id, const QRectF &target,
+                        const QColor &color);
 };
 
+// The types of the members choose the overloads of paint()
 static const GeneratedCode generatedCode[] = {
-    {TEST_SVG, animals::ids, animals::contains, animals::size, animals::paint},
-    {FEATURES_SVG, svgfeatures::ids, svgfeatures::contains, svgfeatures::size, svgfeatures::paint},
+    {TEST_SVG, animals::ids, animals::contains, animals::size, animals::paint, animals::paint},
+    {FEATURES_SVG, svgfeatures::ids, svgfeatures::contains, svgfeatures::size, svgfeatures::paint,
+     svgfeatures::paint},
 };
 
 class tst_QPainterBackend : public QObject
@@ -38,6 +42,8 @@ private slots:
     void unknownId();
     void paint_data();
     void paint();
+    void paintTinted_data();
+    void paintTinted();
 
 private:
     QSvgRenderer m_svg[std::size(generatedCode)];
@@ -61,9 +67,9 @@ void tst_QPainterBackend::ids_data()
     QTest::newRow("animals") << 0 << QStringList{u"cat"_s, u"dog"_s};
     // Sorted
     QTest::newRow("svgfeatures") << 1
-                              << QStringList{u"dashes"_s, u"fillrules"_s, u"mirrored"_s,
-                                             u"opacity"_s, u"rotated"_s, u"stretched"_s,
-                                             u"strokes"_s};
+                                 << QStringList{u"dashes"_s, u"fillrules"_s, u"mask"_s,
+                                                u"mirrored"_s, u"opacity"_s, u"rotated"_s,
+                                                u"stretched"_s, u"strokes"_s};
 }
 
 void tst_QPainterBackend::ids()
@@ -101,10 +107,15 @@ void tst_QPainterBackend::unknownId()
     QVERIFY(!animals::contains(id));
     QVERIFY(!animals::size(id).isValid());
     const QSize imageSize(10, 10);
-    const QImage image = ::paint(imageSize, [&](QPainter *p) {
-        animals::paint(p, id, QRectF(QPointF(), imageSize));
-    });
-    QCOMPARE(image, ::paint(imageSize, [](QPainter *) {}));
+    const QImage blank = ::paint(imageSize, [](QPainter *) {});
+    QCOMPARE(::paint(imageSize,
+                     [&](QPainter *p) { animals::paint(p, id, QRectF(QPointF(), imageSize)); }),
+             blank);
+    QCOMPARE(::paint(imageSize,
+                     [&](QPainter *p) {
+                         animals::paint(p, id, QRectF(QPointF(), imageSize), Qt::black);
+                     }),
+             blank);
 }
 
 // Like size_data(), and with the opacity of the painter and the device pixel ratio of the image
@@ -153,6 +164,77 @@ void tst_QPainterBackend::paint()
 
     const QString difference = compareImages(actual, expected, tolerance,
                                              QString::fromUtf8(QTest::currentDataTag()));
+    QVERIFY2(difference.isEmpty(), qPrintable(difference));
+}
+
+// Like paint_data(), with the tint color
+void tst_QPainterBackend::paintTinted_data()
+{
+    QTest::addColumn<int>("code");
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<QColor>("color");
+    QTest::addColumn<qreal>("opacity");
+    QTest::addColumn<qreal>("devicePixelRatio");
+    const QColor color(0x21, 0x96, 0xf3);
+    // Also elements that are not masks, of which tinting takes the blue channel
+    for (int code = 0; code < int(std::size(generatedCode)); ++code) {
+        for (const QString &id : generatedCode[code].ids())
+            QTest::newRow(qPrintable(id)) << code << id << color << 1.0 << 1.0;
+    }
+    // A translucent tint fades the icon as a whole, like a translucent painter
+    const QColor translucentColor(0x21, 0x96, 0xf3, 0x80);
+    const QString mask = u"mask"_s;
+    QTest::newRow("mask-translucent") << 1 << mask << translucentColor << 1.0 << 1.0;
+    QTest::newRow("mask-at-half-opacity") << 1 << mask << color << 0.5 << 1.0;
+    QTest::newRow("mask-translucent-at-half-opacity")
+        << 1 << mask << translucentColor << 0.5 << 1.0;
+    QTest::newRow("mask-at-2x") << 1 << mask << color << 1.0 << 2.0;
+    QTest::newRow("mask-translucent-at-2x") << 1 << mask << translucentColor << 1.0 << 2.0;
+}
+
+void tst_QPainterBackend::paintTinted()
+{
+    QFETCH(int, code);
+    QFETCH(QString, id);
+    QFETCH(QColor, color);
+    QFETCH(qreal, opacity);
+    QFETCH(qreal, devicePixelRatio);
+
+    const QSize imageSize(220, 180);
+    const QRectF target(10, 20, 200, 150);
+    // With translucent tints, the alpha is rounded differently than here
+    const int tolerance = 1;
+
+    // Tints QtSvg's rendering over white like Utils::Icon in Qt Creator does, which takes the
+    // alpha from the inverted blue channel
+    const QSize deviceSize = imageSize * devicePixelRatio;
+    QImage mask(deviceSize, QImage::Format_RGB32);
+    mask.fill(Qt::white);
+    {
+        QPainter p(&mask);
+        p.setRenderHint(QPainter::Antialiasing);
+        m_svg[code].render(&p, id, QTransform::fromScale(devicePixelRatio, devicePixelRatio)
+                                       .mapRect(target));
+    }
+    QImage tinted(deviceSize, QImage::Format_ARGB32);
+    for (int y = 0; y < deviceSize.height(); ++y) {
+        for (int x = 0; x < deviceSize.width(); ++x) {
+            const int alpha = qRound((255 - qBlue(mask.pixel(x, y))) * color.alphaF());
+            tinted.setPixel(x, y, qRgba(color.red(), color.green(), color.blue(), alpha));
+        }
+    }
+    const QImage expected = ::paint(deviceSize, [&](QPainter *p) {
+        p->setOpacity(opacity);
+        p->drawImage(0, 0, tinted.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    });
+
+    const QImage actual = ::paint(imageSize, [&](QPainter *p) {
+        p->setOpacity(opacity);
+        generatedCode[code].paintTinted(p, id, target, color);
+    }, devicePixelRatio);
+
+    const QString name = u"tinted-"_s + QString::fromUtf8(QTest::currentDataTag());
+    const QString difference = compareImages(actual, expected, tolerance, name);
     QVERIFY2(difference.isEmpty(), qPrintable(difference));
 }
 

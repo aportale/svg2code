@@ -2,7 +2,7 @@
 # QtSvg's. Besides the shared test elements, the test draws elements that use more of the
 # features which the generated code supports.
 set(features_svg ${CMAKE_CURRENT_SOURCE_DIR}/features.svg)
-set(features_elements strokes dashes opacity fillrules rotated mirrored stretched)
+set(features_elements strokes dashes opacity fillrules rotated mirrored stretched mask)
 
 # Generates <name>.h and <name>.cpp
 function(add_generated_code name svg)

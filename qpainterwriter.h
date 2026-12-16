@@ -5,8 +5,9 @@
 #include <QSet>
 
 // Generates a C++ header and source file. The header declares functions that enumerate the
-// elements, query their sizes and paint them, by id. The source file implements them, with the
-// drawing code of each element. The code draws an element relative to its top left corner.
+// elements, query their sizes and paint them by id, in their own colors or tinted like masks. The
+// source file implements them, with the drawing code of each element. The code draws an element
+// relative to its top left corner.
 class QPainterWriter : public CodeWriter
 {
 public:
