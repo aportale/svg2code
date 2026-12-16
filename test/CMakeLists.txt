@@ -1,10 +1,15 @@
 # Each backend has its own subdirectory. Its tests are named <backend>_<step>, with the
 # backend as --backend names it. The steps are 'generate', which runs svg2paint, and
-# 'compare', which compares the output or its drawing with a reference.
+# 'compare', which compares the output or its drawing with a reference. A backend whose tests
+# generate several outputs appends their names, like html5canvas_compare_features.
 
 # Input shared by the tests of all backends
 set(test_svg ${CMAKE_CURRENT_SOURCE_DIR}/somesvg.svg)
 set(test_elements cat dog)
+# Input of the tests of the backends that generate code, with the drawing features that they
+# generate code for
+set(features_svg ${CMAKE_CURRENT_SOURCE_DIR}/features.svg)
+set(features_elements strokes dashes opacity fillrules rotated mirrored stretched mask)
 
 # Runs svg2paint without needing a display
 set(svg2paint_command ${CMAKE_COMMAND} -E env QT_QPA_PLATFORM=offscreen $<TARGET_FILE:svg2paint>)

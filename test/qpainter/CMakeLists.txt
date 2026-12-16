@@ -1,8 +1,6 @@
 # Compiles the code that svg2paint generates into a test, which compares its drawing with
-# QtSvg's. Besides the shared test elements, the test draws elements that use more of the
+# QtSvg's. Besides the shared test elements, the test draws the elements that use the drawing
 # features which the generated code supports.
-set(features_svg ${CMAKE_CURRENT_SOURCE_DIR}/features.svg)
-set(features_elements strokes dashes opacity fillrules rotated mirrored stretched mask)
 
 # Generates <name>.h and <name>.cpp
 function(add_generated_code name svg)
@@ -24,7 +22,7 @@ qt_add_executable(tst_qpainterbackend
     ${CMAKE_CURRENT_BINARY_DIR}/animals.h
     ${CMAKE_CURRENT_BINARY_DIR}/svgfeatures.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/svgfeatures.h
-    features.svg
+    ${features_svg}
 )
 target_include_directories(tst_qpainterbackend PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(tst_qpainterbackend PRIVATE

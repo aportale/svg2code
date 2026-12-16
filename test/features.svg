@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Elements that use the drawing features which the QPainter backend generates code for. Each
-     element has an invisible rectangle, which makes its bounds 24 by 24. -->
+<!-- Elements that use the drawing features which the backends generate code for. The html5canvas
+     backend leaves out some of them, like line widths and dashes. Each element has an invisible
+     rectangle, which makes its bounds 24 by 24. -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="228" height="32" viewBox="0 0 228 32">
   <defs>

@@ -6,17 +6,19 @@
         <title>svg2paint - html5canvas test</title>
         <link rel="stylesheet" href="catalog.css">
         <script src="test.js"></script>
+        <script src="features.js"></script>
         <script src="catalog.js"></script>
     </head>
     <body>
         <header>
             <h1>svg2paint <span class="backend">html5canvas</span></h1>
             <p>Each canvas runs the drawing code that svg2paint generated in
-                <code>test.js</code> from <code>somesvg.svg</code>.</p>
+                <code>test.js</code> from <code>somesvg.svg</code>, and in
+                <code>features.js</code> from <code>features.svg</code>.</p>
         </header>
         <main id="catalog"></main>
         <script>
-            catalog.create(document.getElementById('catalog'), {'animals': animals});
+            catalog.create(document.getElementById('catalog'), {'animals': animals, 'features': features});
         </script>
     </body>
 </html>
