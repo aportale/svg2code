@@ -9,10 +9,12 @@
 
 #include <functional>
 
-// Paints with antialiasing on a transparent image
-inline QImage paint(QSize size, const std::function<void(QPainter *)> &draw)
+// Paints with antialiasing on a transparent image of size, in device independent pixels
+inline QImage paint(QSize size, const std::function<void(QPainter *)> &draw,
+                    qreal devicePixelRatio = 1)
 {
-    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    QImage image(size * devicePixelRatio, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(devicePixelRatio);
     image.fill(Qt::transparent);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);

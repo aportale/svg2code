@@ -8,6 +8,7 @@
 #include <QPen>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 #include <QTransform>
 
 class CodePaintEngine;
@@ -27,7 +28,8 @@ public:
     CodeWriter(const QString &prefix, QObject *parent, QPaintEngine::PaintEngineFeatures features);
 
     void addElement(const Element &element);
-    virtual QString code() const = 0;
+    // Says which elements use features that the generated code leaves out
+    QStringList warnings() const;
 
 protected:
     QPaintEngine *paintEngine() const override;
@@ -35,6 +37,8 @@ protected:
 
     virtual void onNewElement(const Element &element) = 0;
     virtual void onDrawPath(const QPainterPath &path) = 0;
+    // Warns about the current element. The message follows its quoted id.
+    void warn(const QString &message);
 
     QString m_prefix;
     QPen m_pen{Qt::NoPen};
@@ -51,4 +55,5 @@ private:
     void drawPolyline(const QPainterPath &path);
 
     CodePaintEngine *m_paintEngine = nullptr;
+    QStringList m_warnings;
 };

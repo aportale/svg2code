@@ -4,6 +4,8 @@
 
 #include <utility>
 
+using namespace Qt::StringLiterals;
+
 class CodePaintEngine : public QObject, public QPaintEngine
 {
     Q_OBJECT
@@ -19,13 +21,18 @@ public:
     void updateState(const QPaintEngineState &state) override { emit stateUpdated(state); }
     void drawPath(const QPainterPath &path) override { emit pathDrawn(path); }
     void drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode) override;
-    void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override {}
+    // Also used by the default implementation of drawImage()
+    void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override
+    {
+        emit pixmapDrawn();
+    }
     Type type() const override { return QPaintEngine::User; }
 
 signals:
     void stateUpdated(const QPaintEngineState &state);
     void pathDrawn(const QPainterPath &path);
     void polylineDrawn(const QPainterPath &path);
+    void pixmapDrawn();
 };
 
 // Also used by the default implementation of the QPoint overload and of drawLines()
@@ -54,6 +61,10 @@ CodeWriter::CodeWriter(const QString &prefix, QObject *parent,
     connect(m_paintEngine, &CodePaintEngine::stateUpdated, this, &CodeWriter::updateState);
     connect(m_paintEngine, &CodePaintEngine::pathDrawn, this, &CodeWriter::onDrawPath);
     connect(m_paintEngine, &CodePaintEngine::polylineDrawn, this, &CodeWriter::drawPolyline);
+    connect(m_paintEngine, &CodePaintEngine::pixmapDrawn, this, [this] {
+        warn(u"draws an image, which the generated code leaves out. QtSvg draws images for example"
+             " for group opacity, filters and masks"_s);
+    });
 }
 
 void CodeWriter::addElement(const Element &element)
@@ -65,6 +76,19 @@ void CodeWriter::addElement(const Element &element)
     m_opacity = -1;
     m_activeOpacity = -1;
     m_elements.append(element);
+    onNewElement(element);
+}
+
+QStringList CodeWriter::warnings() const
+{
+    return m_warnings;
+}
+
+void CodeWriter::warn(const QString &message)
+{
+    const QString warning = u"'%1' %2."_s.arg(m_elements.last().id, message);
+    if (!m_warnings.contains(warning))
+        m_warnings.append(warning);
 }
 
 QPaintEngine *CodeWriter::paintEngine() const

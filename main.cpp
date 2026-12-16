@@ -31,8 +31,8 @@ enum ExitCode : int {
     WriteError = 4,
 };
 
-// The code backends generate one source file for all elements. The QPicture backend saves one
-// picture file per element.
+// The HTML5 canvas backend generates one source file for all elements, the QPainter backend a
+// header and a source file. The QPicture backend saves one picture file per element.
 enum class Backend {
     HTML5Canvas,
     QPainter,
@@ -45,7 +45,9 @@ struct Options
     QStringList elementIds;
     Backend backend = Backend::HTML5Canvas;
     QString objectName; // Only for the code backends
-    QString output; // The code file or the picture directory. Empty for the standard output.
+    // The code file, the path of the header and source file without their extensions, or the
+    // picture directory. Empty for the standard output.
+    QString output;
 };
 
 static std::optional<Backend> backendFromName(const QString &name)
@@ -90,14 +92,17 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
                                            u"backend"_s, u"html5canvas"_s);
     const QCommandLineOption outputOption({u"o"_s, u"output"_s},
                                           u"Write the code to the file <path> instead of the"
-                                          " standard output. With qpicture, write the pictures"
-                                          " as <elementid>.qpic files to the directory <path>,"
+                                          " standard output. With qpainter, which requires"
+                                          " this option, write it to the files <path>.h and"
+                                          " <path>.cpp. With qpicture, write the pictures as"
+                                          " <elementid>.qpic files to the directory <path>,"
                                           " instead of a single picture to the standard"
                                           " output. A <path> of - means the standard output."_s,
                                           u"path"_s);
     const QCommandLineOption nameOption({u"n"_s, u"name"_s},
-                                        u"Name of the generated object. Defaults to the base name of"
-                                        " the SVG file. Not used by qpicture."_s,
+                                        u"Name of the generated object, or namespace with"
+                                        " qpainter. Defaults to the base name of the SVG file."
+                                        " Not used by qpicture."_s,
                                         u"name"_s);
     parser.addOptions({backendOption, outputOption, nameOption});
     parser.addPositionalArgument(u"svgfile"_s, u"The SVG file to read."_s);
@@ -113,6 +118,7 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
         return std::nullopt;
     }
     options.svgFileName = options.elementIds.takeFirst();
+    options.elementIds.removeDuplicates();
 
     const QString backendName = parser.value(backendOption);
     const std::optional<Backend> backend = backendFromName(backendName);
@@ -136,6 +142,11 @@ static std::optional<Options> parseCommandLine(const QCoreApplication &app)
     options.output = parser.value(outputOption);
     if (options.output == "-"_L1) // The POSIX convention for the standard output
         options.output.clear();
+    if (options.backend == Backend::QPainter && options.output.isEmpty()) {
+        std::cerr << "The qpainter backend writes a header and a source file. Give their path"
+                     " without the extensions with --output.\n";
+        return std::nullopt;
+    }
     if (options.backend == Backend::QPicture && options.output.isEmpty()) {
         // A .qpic file holds one picture
         if (options.elementIds.size() > 1) {
@@ -200,10 +211,10 @@ static ExitCode writeOutput(const QByteArray &data, const QString &fileName)
     return Success;
 }
 
-// Paints the elements on the writer, and writes its code to fileName, or to the standard output
-// if fileName is empty
-static ExitCode writeCode(QSvgRenderer &svgRenderer, const QStringList &elementIds,
-                          CodeWriter &writer, const QString &fileName)
+// Paints the elements on the writer, which generates their code, and reports what the code leaves
+// out
+static void paintElements(QSvgRenderer &svgRenderer, const QStringList &elementIds,
+                          CodeWriter &writer)
 {
     QPainter p(&writer);
     for (const QString &elementId : elementIds) {
@@ -211,9 +222,21 @@ static ExitCode writeCode(QSvgRenderer &svgRenderer, const QStringList &elementI
         writer.addElement(element);
         svgRenderer.render(&p, element.id, element.rect);
     }
-    p.end();
 
-    return writeOutput(writer.code().toUtf8(), fileName);
+    for (const QString &warning : writer.warnings())
+        std::cerr << "Warning: " << qPrintable(warning) << '\n';
+}
+
+// Writes the header and source file of the QPainter backend to <path>.h and <path>.cpp
+static ExitCode writeQPainterCode(const QPainterWriter &writer, const QString &path)
+{
+    const QString headerFileName = path + ".h"_L1;
+    if (const ExitCode result = writeOutput(writer.header().toUtf8(), headerFileName);
+        result != Success) {
+        return result;
+    }
+    const QString source = writer.source(QFileInfo(headerFileName).fileName());
+    return writeOutput(source.toUtf8(), path + ".cpp"_L1);
 }
 
 // Paints each element on a picture, and writes the pictures as <elementId>.qpic files to the
@@ -246,11 +269,13 @@ static ExitCode writeElements(QSvgRenderer &svgRenderer, const Options &options)
     switch (options.backend) {
     case Backend::HTML5Canvas: {
         HTML5CanvasWriter writer(options.objectName);
-        return writeCode(svgRenderer, options.elementIds, writer, options.output);
+        paintElements(svgRenderer, options.elementIds, writer);
+        return writeOutput(writer.code().toUtf8(), options.output);
     }
     case Backend::QPainter: {
         QPainterWriter writer(options.objectName);
-        return writeCode(svgRenderer, options.elementIds, writer, options.output);
+        paintElements(svgRenderer, options.elementIds, writer);
+        return writeQPainterCode(writer, options.output);
     }
     case Backend::QPicture:
         return writePictures(svgRenderer, options.elementIds, options.output);
