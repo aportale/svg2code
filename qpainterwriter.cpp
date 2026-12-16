@@ -41,6 +41,12 @@ static QString point(const QPointF &point)
     return number(point.x()) + u", "_s + number(point.y());
 }
 
+static QString rectCode(const QRectF &rect)
+{
+    return u"QRectF(%1, %2, %3, %4)"_s.arg(number(rect.x()), number(rect.y()),
+                                          number(rect.width()), number(rect.height()));
+}
+
 static QString stringLiteral(const QString &string)
 {
     QString escaped = string;
@@ -302,6 +308,33 @@ void QPainterWriter::onNewElement(const Element &)
 
 void QPainterWriter::onDrawPath(const QPainterPath &path)
 {
+    addDrawingStatements([&](const QTransform &transform) {
+        addPathStatements(transform.map(path), m_brush.style() != Qt::NoBrush);
+        return u"painter->drawPath(path)"_s;
+    });
+}
+
+// Like QtSvg. QPainter rasterizes a rectangle slightly differently than its path.
+void QPainterWriter::onDrawRect(const QRectF &rect)
+{
+    addDrawingStatements([&](const QTransform &transform) {
+        return u"painter->drawRect(%1)"_s.arg(rectCode(transform.mapRect(rect)));
+    });
+}
+
+void QPainterWriter::onDrawEllipse(const QRectF &rect)
+{
+    addDrawingStatements([&](const QTransform &transform) {
+        return u"painter->drawEllipse(%1)"_s.arg(rectCode(transform.mapRect(rect)));
+    });
+}
+
+// Adds the statements that draw a shape with the pen, brush, opacity and transform of the
+// painter. shape() adds the statements that the shape needs, in the coordinates that transform
+// maps them to, and returns the statement that draws it.
+void QPainterWriter::addDrawingStatements(
+    const std::function<QString(const QTransform &transform)> &shape)
+{
     if (m_pen.style() == Qt::NoPen && m_brush.style() == Qt::NoBrush)
         return;
 
@@ -309,7 +342,7 @@ void QPainterWriter::onDrawPath(const QPainterPath &path)
     const QTransform transform = m_activeTransform
                                  * QTransform::fromTranslate(-bounds.x(), -bounds.y());
 
-    // The code translates the path, and sets other transforms on the painter, like QtSvg does:
+    // The code translates the shape, and sets other transforms on the painter, like QtSvg does:
     // QPainter strokes a transformed path slightly differently than it transforms the stroke, for
     // example at round joins, even for transforms that keep angles
     const bool setsTransform = transform.type() > QTransform::TxTranslate;
@@ -319,7 +352,7 @@ void QPainterWriter::onDrawPath(const QPainterPath &path)
     if ((m_pen.style() != Qt::NoPen && !isSolid(m_pen.brush())) || !isSolid(m_brush))
         warn(u"uses a gradient or pattern, which is painted in a single color"_s);
 
-    addPathStatements(setsTransform ? path : transform.map(path), brush.style() != Qt::NoBrush);
+    const QString drawing = shape(setsTransform ? QTransform() : transform);
 
     if (m_opacity != m_activeOpacity) {
         m_activeOpacity = m_opacity;
@@ -343,7 +376,7 @@ void QPainterWriter::onDrawPath(const QPainterPath &path)
             exactNumber(transform.m21()), exactNumber(transform.m22()),
             exactNumber(transform.dx()), exactNumber(transform.dy())));
     }
-    addStatement(u"painter->drawPath(path)"_s);
+    addStatement(drawing);
     if (setsTransform)
         addStatement(u"painter->restore()"_s);
 }

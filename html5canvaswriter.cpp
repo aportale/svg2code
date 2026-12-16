@@ -73,40 +73,83 @@ static QString toCssStyle(const QColor &color)
 
 void HTML5CanvasWriter::onDrawPath(const QPainterPath &path)
 {
+    addDrawingStatements([&] {
+        const QPainterPath transformedPath = m_activeTransform.map(path);
+        QPointF subpathStart;
+        for (int i = 0; i < transformedPath.elementCount(); ++i) {
+            const QPainterPath::Element &element = transformedPath.elementAt(i);
+            switch (element.type) {
+            case QPainterPath::LineToElement:
+                addStatement("c.lineTo(" + point(element) + ")");
+                break;
+            case QPainterPath::CurveToElement: {
+                const QPainterPath::Element &control2 = transformedPath.elementAt(++i);
+                const QPainterPath::Element &end = transformedPath.elementAt(++i);
+                addStatement("c.bezierCurveTo(" + point(element) + ", " + point(control2) + ", "
+                             + point(end) + ")");
+                break;
+            }
+            case QPainterPath::MoveToElement:
+            default:
+                subpathStart = element;
+                addStatement("c.moveTo(" + point(element) + ")");
+                break;
+            }
+        }
+        // Keep open paths, e.g. polylines, open when stroking
+        if (transformedPath.currentPosition() == subpathStart)
+            addStatement("c.closePath()");
+    });
+}
+
+// The code maps the coordinates by the transform, after which a rectangle or ellipse is still one
+// only if the transform scales and translates. Otherwise the code draws its path.
+static bool keepsShapes(const QTransform &transform)
+{
+    return transform.type() <= QTransform::TxScale;
+}
+
+void HTML5CanvasWriter::onDrawRect(const QRectF &rect)
+{
+    if (!keepsShapes(m_activeTransform)) {
+        QPainterPath path;
+        path.addRect(rect);
+        onDrawPath(path);
+        return;
+    }
+    addDrawingStatements([&] {
+        const QRectF r = m_activeTransform.mapRect(rect);
+        addStatement(u"c.rect(%1, %2, %3, %4)"_s.arg(number(r.x()), number(r.y()),
+                                                     number(r.width()), number(r.height())));
+    });
+}
+
+void HTML5CanvasWriter::onDrawEllipse(const QRectF &rect)
+{
+    if (!keepsShapes(m_activeTransform)) {
+        QPainterPath path;
+        path.addEllipse(rect);
+        onDrawPath(path);
+        return;
+    }
+    addDrawingStatements([&] {
+        const QRectF r = m_activeTransform.mapRect(rect);
+        addStatement(u"c.ellipse(%1, %2, %3, %4, 0, 0, 2 * Math.PI)"_s.arg(
+            number(r.center().x()), number(r.center().y()), number(r.width() / 2),
+            number(r.height() / 2)));
+        addStatement(u"c.closePath()"_s);
+    });
+}
+
+// Adds the statements that draw a shape with the pen, brush and opacity. addShape() adds the
+// statements of the shape to the current path.
+void HTML5CanvasWriter::addDrawingStatements(const std::function<void()> &addShape)
+{
     if (m_pen.style() == Qt::NoPen && m_brush.style() == Qt::NoBrush)
         return;
 
-    QString &code = m_elements.last().code;
-    const auto addStatement = [&code](const QString &statement) {
-        code += "            " + statement + ";\n";
-    };
-
     addStatement("c.beginPath()");
-    const QPainterPath transformedPath = m_activeTransform.map(path);
-    QPointF subpathStart;
-    for (int i = 0; i < transformedPath.elementCount(); ++i) {
-        const QPainterPath::Element &element = transformedPath.elementAt(i);
-        switch (element.type) {
-        case QPainterPath::LineToElement:
-            addStatement("c.lineTo(" + point(element) + ")");
-            break;
-        case QPainterPath::CurveToElement: {
-            const QPainterPath::Element &control2 = transformedPath.elementAt(++i);
-            const QPainterPath::Element &end = transformedPath.elementAt(++i);
-            addStatement("c.bezierCurveTo(" + point(element) + ", " + point(control2) + ", "
-                         + point(end) + ")");
-            break;
-        }
-        case QPainterPath::MoveToElement:
-        default:
-            subpathStart = element;
-            addStatement("c.moveTo(" + point(element) + ")");
-            break;
-        }
-    }
-    // Keep open paths, e.g. polylines, open when stroking
-    if (transformedPath.currentPosition() == subpathStart)
-        addStatement("c.closePath()");
+    addShape();
 
     if (!qFuzzyCompare(m_opacity, m_activeOpacity)) {
         m_activeOpacity = m_opacity;
@@ -126,4 +169,9 @@ void HTML5CanvasWriter::onDrawPath(const QPainterPath &path)
         }
         addStatement("c.fill()");
     }
+}
+
+void HTML5CanvasWriter::addStatement(const QString &statement)
+{
+    m_elements.last().code += "            " + statement + ";\n";
 }

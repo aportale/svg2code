@@ -21,6 +21,13 @@ public:
     void updateState(const QPaintEngineState &state) override { emit stateUpdated(state); }
     void drawPath(const QPainterPath &path) override { emit pathDrawn(path); }
     void drawPolygon(const QPointF *points, int pointCount, PolygonDrawMode mode) override;
+    // Also used by the default implementations of the QRect overloads
+    void drawRects(const QRectF *rects, int rectCount) override
+    {
+        for (int i = 0; i < rectCount; ++i)
+            emit rectDrawn(rects[i]);
+    }
+    void drawEllipse(const QRectF &rect) override { emit ellipseDrawn(rect); }
     // Also used by the default implementation of drawImage()
     void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override
     {
@@ -32,6 +39,8 @@ signals:
     void stateUpdated(const QPaintEngineState &state);
     void pathDrawn(const QPainterPath &path);
     void polylineDrawn(const QPainterPath &path);
+    void rectDrawn(const QRectF &rect);
+    void ellipseDrawn(const QRectF &rect);
     void pixmapDrawn();
 };
 
@@ -61,6 +70,8 @@ CodeWriter::CodeWriter(const QString &prefix, QObject *parent,
     connect(m_paintEngine, &CodePaintEngine::stateUpdated, this, &CodeWriter::updateState);
     connect(m_paintEngine, &CodePaintEngine::pathDrawn, this, &CodeWriter::onDrawPath);
     connect(m_paintEngine, &CodePaintEngine::polylineDrawn, this, &CodeWriter::drawPolyline);
+    connect(m_paintEngine, &CodePaintEngine::rectDrawn, this, &CodeWriter::onDrawRect);
+    connect(m_paintEngine, &CodePaintEngine::ellipseDrawn, this, &CodeWriter::onDrawEllipse);
     connect(m_paintEngine, &CodePaintEngine::pixmapDrawn, this, [this] {
         warn(u"draws an image, which the generated code leaves out. QtSvg draws images for example"
              " for group opacity, filters and masks"_s);

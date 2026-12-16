@@ -37,6 +37,9 @@ protected:
 
     virtual void onNewElement(const Element &element) = 0;
     virtual void onDrawPath(const QPainterPath &path) = 0;
+    // QtSvg draws rect elements as rectangles, and circle and ellipse elements as ellipses
+    virtual void onDrawRect(const QRectF &rect) = 0;
+    virtual void onDrawEllipse(const QRectF &rect) = 0;
     // Warns about the current element. The message follows its quoted id.
     void warn(const QString &message);
 

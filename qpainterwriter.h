@@ -4,6 +4,8 @@
 
 #include <QSet>
 
+#include <functional>
+
 // Generates a C++ header and source file. The header declares functions that enumerate the
 // elements, query their sizes and paint them by id, in their own colors or tinted like masks. The
 // source file implements them, with the drawing code of each element. The code draws an element
@@ -20,8 +22,11 @@ public:
 protected:
     void onNewElement(const Element &element) override;
     void onDrawPath(const QPainterPath &path) override;
+    void onDrawRect(const QRectF &rect) override;
+    void onDrawEllipse(const QRectF &rect) override;
 
 private:
+    void addDrawingStatements(const std::function<QString(const QTransform &transform)> &shape);
     void addStatement(const QString &statement);
     QString initialization(const QString &type, const QString &variable,
                            const QString &arguments);
