@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <QDir>
 #include <QImage>
 #include <QPainter>
 #include <QString>
@@ -40,8 +41,8 @@ inline qsizetype countDifferentPixels(const QImage &a, const QImage &b, int tole
 }
 
 // Returns an empty string if no color channel of any pixel differs by more than tolerance.
-// Otherwise returns how many pixels differ, after saving the images as <name>-actual.png and
-// <name>-expected.png in the working directory for inspection.
+// Otherwise returns how many pixels differ and the full paths of the images, after saving them
+// as <name>-actual.png and <name>-expected.png in the working directory for inspection.
 inline QString compareImages(const QImage &actual, const QImage &expected, int tolerance,
                              const QString &name)
 {
@@ -55,10 +56,12 @@ inline QString compareImages(const QImage &actual, const QImage &expected, int t
     if (differentPixels == 0)
         return {};
 
-    actual.save(name + u"-actual.png"_s);
-    expected.save(name + u"-expected.png"_s);
-    return u"%1 of %2 pixels differ. Compare %3-actual.png with %3-expected.png."_s
+    const QString actualPath = QDir::current().absoluteFilePath(name + u"-actual.png"_s);
+    const QString expectedPath = QDir::current().absoluteFilePath(name + u"-expected.png"_s);
+    actual.save(actualPath);
+    expected.save(expectedPath);
+    return u"%1 of %2 pixels differ. Compare `%3` with `%4`."_s
         .arg(differentPixels)
         .arg(qsizetype(expected.width()) * expected.height())
-        .arg(name);
+        .arg(QDir::toNativeSeparators(actualPath), QDir::toNativeSeparators(expectedPath));
 }
