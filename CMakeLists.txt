@@ -25,6 +25,7 @@ target_link_libraries(writers PUBLIC Qt6::Gui)
 
 qt_add_executable(svg2paint
     main.cpp
+    README.md # Not compiled, but listed in IDE project trees
 )
 target_link_libraries(svg2paint PRIVATE writers Qt6::Svg)
 
